@@ -29,6 +29,7 @@ a{color:inherit;font-weight:700}
 .up button{margin-top:8px;background:var(--y);text-align:left;padding:8px 14px;line-height:1.35}.up span{display:block;font-size:14px;font-weight:500}
 #over{z-index:3}.lead{text-wrap:balance}
 #mute{position:absolute;width:44px;min-height:44px;height:44px;margin:0;padding:8px;border-radius:50%;background:var(--w);z-index:2;transform:translate(-50%,0)}#mute svg{display:block;width:100%;height:100%}#mute .x,#mute[aria-pressed=true] .w{display:none}#mute[aria-pressed=true] .x{display:block}.cover #mute{z-index:4}
+.make{border:3px dashed var(--k);border-radius:12px;padding:12px;margin:0 0 12px}.make label{display:block;font-weight:900;font-size:18px;margin-bottom:8px}.make .row{display:grid;grid-template-columns:minmax(0,1fr) 76px;gap:8px}.make input{font:inherit;font-weight:700;min-width:0;min-height:48px;padding:0 10px;border:3px solid var(--k);border-radius:10px;background:#fff;color:var(--k);user-select:text;-webkit-user-select:text}.make input:focus-visible{outline:4px solid var(--r);outline-offset:1px}.make .row button{margin:0;min-height:48px;background:var(--y)}.make .say{margin:6px 0 0}.make .out{margin-top:10px}.make .out .why{margin:0}.make .s1{background:var(--y);margin-top:8px}
 .lead{font-size:20px;line-height:1.45;font-weight:700}.why{background:var(--r);color:#fff;border-radius:10px;padding:10px 12px;margin:0 0 12px;text-align:center}.why small{margin:0;font-size:14px;font-weight:700}.why b{display:block;font-size:24px;line-height:1.3;text-wrap:balance}details{margin:0 0 12px;font-size:15px}summary{font-weight:900;min-height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer;text-decoration:underline}details ol{margin:0;padding-left:26px;font-weight:700}details .no{color:#8d8472}
 .shot{display:block;width:min(100%,290px);margin:0 auto 6px;border-radius:8px}.say{font-size:14px;text-align:center;margin:0 0 10px;font-weight:700}
 .closet{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:6px}.closet button{margin:0;min-height:44px;padding:0;background:#f3ead2;border-width:2px}.closet button[aria-pressed=true]{background:var(--y);border-width:3px}.closet canvas{display:block;width:100%;height:auto}
@@ -93,7 +94,14 @@ let x=cv.getContext('2d');
 const rnd=a=>a[Math.random()*a.length|0],R=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const SPOT=[[78,250],[288,300],[84,436]],EXTRA=[[284,452]],SHIRT=['#d93a24','#2f6fa8','#e08a1e','#7a4f9c','#1f7d62','#c2447a','#3b4a5a'];
 let known=[];try{known=JSON.parse(localStorage.getItem('squirrel-why')||'[]')}catch{}
-const learn=w=>{if(!known.includes(w)){known.push(w);try{localStorage.setItem('squirrel-why',JSON.stringify(known))}catch{}}},pickWhy=()=>{const a=[...WHY].sort(()=>Math.random()-.5);return[...a.filter(w=>!known.includes(w)),...a.filter(w=>known.includes(w))].slice(0,6).sort(()=>Math.random()-.5)};
+// 玩家掰的原因：只放在連結的 # 後面，不會送到任何伺服器
+const BAD=/幹你|幹爆|操你|肏|雞掰|機掰|婊|賤人|強姦|去死|殺了|自殺|https?|www|\.com|\d{6,}/i;
+const clean=t=>{const c=[...String(t||'').normalize('NFKC').replace(/[\p{C}<>&"'`\\]/gu,'').replace(/\s+/g,' ').trim()].slice(0,14).join('');return c&&!BAD.test(c.replace(/ /g,''))?c:''};
+const pack=t=>btoa(String.fromCharCode(...new TextEncoder().encode(t))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const unpack=h=>{try{const m=/^#w-([\w-]{2,90})$/.exec(h);return m?clean(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))):''}catch{return''}};
+let guest=unpack(location.hash);
+const note=()=>G.guest&&G.m===0?'同學亂掰，非校方公告':'',reason=()=>G.mine||(G.win>1?NOWHY:G.why[G.m]);
+const learn=w=>{if(![...WHY,NOWHY].includes(w))return;if(!known.includes(w)){known.push(w);try{localStorage.setItem('squirrel-why',JSON.stringify(known))}catch{}}},pickWhy=()=>{const a=[...WHY].sort(()=>Math.random()-.5);return[...a.filter(w=>!known.includes(w)),...a.filter(w=>known.includes(w))].slice(0,6).sort(()=>Math.random()-.5)};
 let own=[],wear='',fails=0;try{const o=JSON.parse(localStorage.getItem('squirrel-skin')||'{}');own=o.own||[];wear=o.wear||'';fails=o.fails||0}catch{}
 const keep=()=>{try{localStorage.setItem('squirrel-skin',JSON.stringify({own,wear,fails}))}catch{}};
 let best=0;try{best=+localStorage.getItem('squirrel-m')||0}catch{}
@@ -200,15 +208,26 @@ function crime(){return G.stole<6?'偷竊未遂，自己也沒吃飽':G.caught==
 function poster(place){const c=document.createElement('canvas');c.width=1080;c.height=1350;const FN='"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';paint(c,()=>{
   rr(0,0,1080,1350,0,'#ffcf3a');rr(40,40,1000,1270,18,'#23201a');rr(52,52,976,1246,12,'#fffdf6');rr(52,52,976,170,12,'#d93a24');tx('協尋偷餐松鼠',540,170,104,'#fffdf6');
   x.save();x.beginPath();x.rect(100,256,880,560);x.clip();rr(100,256,880,560,0,'#a9d8dc');rr(100,560,880,260,0,'#7dbb55');rr(130,400,330,170,0,'#eee3c8');for(let i=0;i<3;i++)rr(160+i*100,430,64,50,0,'#5e97a3');x.strokeStyle='#e08a1e';x.lineWidth=9;x.beginPath();for(const a of[125,235,350,465]){x.moveTo(a,570);x.lineTo(a,370)}x.moveTo(125,410);x.lineTo(465,410);x.stroke();rr(110,505,370,72,0,'#1b7a58');rr(135,517,320,48,4,'#fffdf6');tx('餐廳 還沒好',295,554,38,'#d93a24');
-  const n=G.max,k=n>8?6.1:7;x.translate(n>8?745:755,n>8?690:705);x.scale(k,k);squirrel({x:0,y:0,cheek:n,face:1,stun:0,run:0},0);x.restore();{const w=G.win>1?NOWHY:G.why[G.m];rr(100,256,880,112,0,'#23201a');tx('學餐延期原因',124,326,34,'#ffcf3a','left');x.font='900 54px '+FN;const m=x.measureText(w).width;tx(w,356,331,m>600?Math.floor(54*600/m):54,'#fffdf6','left')}
+  const n=G.max,k=n>8?6.1:7;x.translate(n>8?745:755,n>8?690:705);x.scale(k,k);squirrel({x:0,y:0,cheek:n,face:1,stun:0,run:0},0);x.restore();{const w=reason();rr(100,256,880,112,0,'#23201a');tx('學餐延期原因',124,326,34,'#ffcf3a','left');x.font='900 54px '+FN;const m=x.measureText(w).width;tx(w,356,331,m>600?Math.floor(54*600/m):54,'#fffdf6','left')}
   x.lineWidth=8;x.strokeStyle='#23201a';x.strokeRect(100,256,880,560);
   const L=(a,b,y)=>{tx(a,100,y,40,'#d93a24','left');x.font='900 46px '+FN;const w=x.measureText(b).width;tx(b,220,y,w>750?Math.floor(46*750/w):46,'#23201a','left')};
   L('特徵',(n?`臉頰塞了 ${n} 份晚餐`:'臉頰空空，什麼都沒偷到')+(wear?`，${SKIN.find(s=>s.k===wear).n}`:''),900);L('罪名',crime(),975);L('贓物',`偷走 ${G.stole} 份晚餐，開了${place}`,1050);L('動機',G.win>1?'等不到學餐，自己開，又被關':'等不到學餐，只好自己開',1125);
   rr(100,1160,880,3,0,'#23201a');tx('中央的學餐說九月開，還沒開。（延期原因是亂掰的）',540,1212,36,'#23201a');tx(GAME_URL?GAME_URL.replace('https://','').replace(/\/$/,''):'遊戲：松鼠的餐廳先開了',540,1265,32,'#6b5f4a')});return c.toDataURL('image/png')}
 function closet(){const w=document.createElement('div'),box=document.createElement('div'),say=document.createElement('p');box.className='closet';say.className='say';say.textContent=`造型 ${own.length}/8，點剪影看怎麼拿`;SKIN.forEach(k=>{const has=own.includes(k.k),b=document.createElement('button'),c=document.createElement('canvas');b.setAttribute('aria-label',has?k.n:'還沒拿到：'+k.d);b.setAttribute('aria-pressed',wear===k.k);c.width=c.height=112;paint(c,()=>{x.translate(56,70);x.scale(1.75,1.75);squirrel({x:0,y:0,cheek:0,face:1,stun:0,run:0,skin:k.k},0);if(!has){x.setTransform(1,0,0,1,0,0);x.globalCompositeOperation='source-in';x.fillStyle='#b8ab8f';x.fillRect(0,0,112,112)}});b.append(c);
   b.onclick=()=>{if(has){wear=wear===k.k?'':k.k;keep();box.querySelectorAll('button').forEach((e,i)=>e.setAttribute('aria-pressed',SKIN[i].k===wear))}say.textContent=has?(wear===k.k?'穿上 '+k.n:'脫下 '+k.n):'還沒拿到：'+k.d};box.append(b)});w.append(box,say);return w}
-function showEnd(place){const i=new Image(),h=document.createElement('p');i.className='shot';i.alt='協尋啟事分享圖';i.src=poster(place);h.className='say';h.textContent=(G.fresh.length?`新造型：${G.fresh.map(k=>SKIN.find(s=>s.k===k).n).join('、')}。`:'')+'長按圖片存起來分享';(G.win>1?$('card').querySelector('.fact').previousElementSibling:$('card').querySelector('h1')).after(i,h);$('card').querySelector('.fact').after(whyList(),closet());const g=$('go');g.style.margin='0 0 12px';g.style.background='var(--y)';h.after(g);
-  if(GAME_URL&&navigator.canShare)fetch(i.src).then(r=>r.blob()).then(b=>{const f=new File([b],'squirrel.png',{type:'image/png'});if(!navigator.canShare({files:[f]}))return;const e=document.createElement('button');e.textContent='分享協尋啟事';e.style.margin='0 0 8px';e.onclick=()=>{track('share');navigator.share({files:[f],text:`中央的學餐還沒開，因為「${G.win>1?NOWHY:G.why[G.m]}」。你抽到什麼原因？\n`+GAME_URL}).catch(()=>{})};h.after(e)}).catch(()=>{})}
+function maker(img,place){const d=document.createElement('div');d.className='make';
+  d.innerHTML='<label for="mine">換你幫學校掰一個原因</label><div class="row"><input id="mine" maxlength="14" autocomplete="off" enterkeyhint="done" placeholder="例如：主廚還在等加簽"><button id="mk" type="button">公告</button></div><p class="say" id="ms" aria-live="polite">最多 14 字，不要寫真人名字</p>';
+  const inp=d.querySelector('#mine'),ms=d.querySelector('#ms');
+  const go=()=>{const w=clean(inp.value);if(!w){ms.textContent=inp.value.trim()?'這句學校不敢唸，換一個':'先寫一句原因';inp.focus();return}
+    inp.blur();G.mine=w;track('make');[660,880,660].forEach((f,i)=>tone(f,.14,'triangle',.09,i*.13));broadcast('延期原因：'+w);img.src=poster(place);
+    d.querySelector('.out')?.remove();const o=document.createElement('div');o.className='out';o.innerHTML='<div class="why"><small>延期原因（同學亂掰，非校方公告）</small><b></b></div><button type="button" class="s1">傳給朋友，讓他聽公告</button><button type="button" class="s2">用這個原因玩一局</button>';o.querySelector('b').textContent=w;
+    const url=(GAME_URL||'https://steve120888.github.io/squirrel-ncu/')+'#w-'+pack(w),msg='我知道中央學餐為什麼還沒開了，你進去聽公告：\n';
+    o.querySelector('.s1').onclick=async e=>{track('link');const b=e.currentTarget;if(GAME_URL&&navigator.share){try{await navigator.share({text:msg+url});return}catch(x){if(x.name==='AbortError')return}}
+      try{await navigator.clipboard.writeText(msg+url);b.textContent='已複製連結，去貼給朋友'}catch{const a=document.createElement('textarea');a.id='lk';a.rows=3;a.readOnly=true;a.value=msg+url;b.replaceWith(a);a.select()}};
+    o.querySelector('.s2').onclick=()=>{guest=w;begin()};d.append(o);ms.textContent='海報也換成你的原因了'};
+  d.querySelector('#mk').onclick=go;inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'&&!e.isComposing)go()});return d}
+function showEnd(place){const i=new Image(),h=document.createElement('p');i.className='shot';i.alt='協尋啟事分享圖';i.src=poster(place);h.className='say';h.textContent=(G.fresh.length?`新造型：${G.fresh.map(k=>SKIN.find(s=>s.k===k).n).join('、')}。`:'')+'長按圖片存起來分享';(G.win>1?$('card').querySelector('.fact').previousElementSibling:$('card').querySelector('h1')).after(i,h);$('card').querySelector('.fact').after(whyList(),closet());const g=$('go');g.style.margin='0 0 12px';g.style.background='var(--y)';h.after(g);g.after(maker(i,place));
+  if(GAME_URL&&navigator.canShare)fetch(i.src).then(r=>r.blob()).then(b=>{const f=new File([b],'squirrel.png',{type:'image/png'});if(!navigator.canShare({files:[f]}))return;const e=document.createElement('button');e.textContent='分享協尋啟事';e.style.margin='0 0 8px';e.onclick=()=>{track('share');navigator.share({files:[f],text:`中央的學餐還沒開，因為「${reason()}」。你抽到什麼原因？\n`+GAME_URL}).catch(()=>{})};h.after(e)}).catch(()=>{})}
 function squirrel(q,t){x.save();x.translate(q.x,q.y);if(q.stun)x.rotate(Math.sin(t*40)*.25);x.scale(q.face*1.12,1.12);const b=q.moving?Math.abs(Math.sin(q.run))*4:0,k=q.cheek>5?5+(q.cheek-5)*.75:q.cheek;
   el(0,15,19,5,'#0003');x.translate(0,-b);
   x.fillStyle='#8f4a1c';x.beginPath();x.moveTo(-8,12);x.bezierCurveTo(-34,16,-36,-24,-17,-30);x.bezierCurveTo(-6,-32,-6,-18,-14,-17);x.bezierCurveTo(-20,-10,-14,2,-6,4);x.fill();
@@ -280,13 +299,13 @@ function draw(now){
   if(joy&&G.on){x.lineWidth=4;x.strokeStyle='#ffffff99';x.beginPath();x.arc(joy.a,joy.b,34,0,7);x.stroke();el(joy.a+joy.x*34,joy.b+joy.y*34,15,15,'#ffffffcc')}
   // 上方資訊
   if(G.on||G.t){rr(6,6,W-12,32,10,'#23201ae6');tx(label(G.m),18,28,17,'#fff','left');tx(`蓋店 ${Math.max(0,Math.min(100,Math.round(G.got/G.goal*100)))}%`,W/2+16,28,18,'#ffcf3a');const L=Math.max(0,Math.ceil(LIMIT-G.t));tx(`${L} 秒`,W-18,28,17,L<7?'#ff9c8a':'#fff','right')}
-  if(up&&G.news){const p=Math.min(1,(DUR-G.nt)*7);x.save();x.translate(W/2,176);x.scale(p,p);rr(-182,-32,364,64,8,'#23201a');rr(-178,-28,356,56,6,'#d93a24');tx('公告',-146,7,20,'#ffcf3a');let n=20;x.font=`900 ${n}px "Noto Sans TC"`;const tw=x.measureText(G.news.h).width;if(tw>270)n=Math.floor(n*270/tw);tx(G.news.h,30,7,n,'#fff');x.restore()}
+  if(up&&G.news){const p=Math.min(1,(DUR-G.nt)*7);x.save();x.translate(W/2,176);x.scale(p,p);rr(-182,-32,364,64,8,'#23201a');rr(-178,-28,356,56,6,'#d93a24');tx(note()&&G.broke===2?'同學':'公告',-146,7,20,'#ffcf3a');let n=20;x.font=`900 ${n}px "Noto Sans TC"`;const tw=x.measureText(G.news.h).width;if(tw>270)n=Math.floor(n*270/tw);tx(G.news.h,30,7,n,'#fff');x.restore()}
 }
 /* ---- 流程 ---- */
 function frame(n){const now=n/1000,dt=Math.min(.04,last?now-last:0);last=now;
   if(G.on){let mx=joy?.x||0,my=joy?.y||0;if(!joy){mx=(key.r?1:0)-(key.l?1:0);my=(key.d?1:0)-(key.u?1:0)}G.q.moving=Math.hypot(mx,my)>.15;step(dt,mx,my);if(G.end===1)clear();else if(G.end===2)finish()}
   draw(now);requestAnimationFrame(frame)}
-function begin(){hush();$('stage').className='';if(!mute&&SP)try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;SP.speak(u)}catch{}G=fresh();G.on=true;joy=null;$('over').hidden=true;tone(520,.1);tone(780,.14,'square',.05,.1);track('start');if(globalThis.played)track('again');globalThis.played=1;}
+function begin(){hush();$('stage').className='';if(!mute&&SP)try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;SP.speak(u)}catch{}G=fresh();if(guest){G.why[0]=guest;G.guest=1;guest='';track('guest')}G.on=true;joy=null;$('over').hidden=true;tone(520,.1);tone(780,.14,'square',.05,.1);track('start');if(globalThis.played)track('again');globalThis.played=1;}
 const guard=()=>{const b=[...$('card').querySelectorAll('button')];b.forEach(e=>e.disabled=true);setTimeout(()=>b.forEach(e=>e.disabled=false),450);$('over').hidden=false;$('over').scrollTop=0};
 const FACT='<div class="fact"><b>餐廳沒開，是真的</b><br>報導說松苑和九餐 2026 年 9 月啟用，到 12 月 24 日還沒開。12 月 25 日起，管院書房也關閉，要改成輕食餐廳，啟用時間另行公告。<br><b>為什麼一直開不起來？我們也想知道。</b><br>遊戲裡的延期原因和公告都是亂掰的。　<a href="https://www.epochtimes.com/b5/25/11/27/n14644171.htm" target="_blank" rel="noopener">餐廳報導</a>　<a href="https://www.mgt.ncu.edu.tw/zh-TW/article/news/2026-12-11%2015:34:14" target="_blank" rel="noopener">書房公告</a></div>';
 const copyBtn=text=>{$('cp').onclick=async()=>{track('copy');try{await navigator.clipboard.writeText(text);$('cp').textContent='已複製'}catch{const a=document.createElement('textarea');a.id='copy';a.rows=5;a.readOnly=true;a.value=text;$('cp').replaceWith(a);a.select()}}};
@@ -305,15 +324,16 @@ function clear(){ // 過一個月，店面升級，挑一項本事
   if(G.m===5)return win();
   G.on=false;joy=null;G.nt=0;[523,659,784].forEach((f,i)=>tone(f,.14,'square',.05,i*.09));const c=script(G.m).c;
   const pick=UPS.filter(u=>G.lv[u.k]<(u.one?1:2)&&!(u.one&&G.m<1)).sort(()=>Math.random()-.5).slice(0,2);learn(G.why[G.m]);
-  $('card').innerHTML=`<h1>升級：${SHOP[G.m+1]}</h1><div class="why"><small>學校的餐廳還沒開，本月延期原因</small><b>${G.why[G.m]}</b></div><p>${G.m?(G.m===2?'下個月長官來視察，跟在他後面沒人會看你。':'')+'學一招：':'學生去學餐撲空，只能來你這買。學一招：'}</p><div class="up"></div>`;
+  $('card').innerHTML=`<h1>升級：${SHOP[G.m+1]}</h1><div class="why"><small>學校的餐廳還沒開，本月延期原因${note()?'<br>（'+note()+'）':''}</small><b>${G.why[G.m]}</b></div><p>${G.m?(G.m===2?'下個月長官來視察，跟在他後面沒人會看你。':'')+'學一招：':'學生去學餐撲空，只能來你這買。學一招：'}</p><div class="up"></div>`;
   pick.forEach(u=>{const b=document.createElement('button');b.innerHTML=`${u.n}${G.lv[u.k]?' ＋'+G.lv[u.k]:''}<span>${u.d}</span>`;b.onclick=()=>{G.lv[u.k]++;G.m++;G.goal=GOAL[G.m];G.s.forEach(s=>Object.assign(s,{go:0,gave:0,hug:0,x:s.bx,y:s.by}));G.got=0-(G.lv.dog?1:0);G.t=0;G.broke=0;G.end=0;G.boss=null;G.bossed=0;G.fz=0;G.loose=[];G.fx=[];Object.assign(G.q,{x:195,y:540,cheek:0,stun:0,safe:1.5});G.s.forEach(s=>{s.w=1;s.sus=0;s.miss=0;s.st=0});if(G.dog)Object.assign(G.dog,{x:-30,y:350,eat:0});G.on=true;$('over').hidden=true;tone(700,.1)};$('card').querySelector('.up').append(b)});guard()}
 function finish(){hush();G.on=false;joy=null;G.nt=0;tone(300,.2);tone(200,.35,'square',.05,.18);const m=G.m;learn(G.why[m]);const rec=m>best;if(rec){best=m;try{localStorage.setItem('squirrel-m',m)}catch{}}track('end-'+m);
   const text=[`中央的學餐還沒開，因為「${G.why[m]}」。`,'你抽到什麼原因？',GAME_URL].filter(Boolean).join('\n');
-  $('card').innerHTML=`<h1>${SHOP[m]}倒閉了</h1><div class="why"><small>學校的餐廳也還沒開，延期原因</small><b>${G.why[m]}</b></div><p>蓋店進度停在 ${Math.max(0,Math.round(G.got/G.goal*100))}%。${rec&&m?'\n新紀錄！':''}</p>${FACT}<button id="go">再開一次</button><button id="cp">複製結果</button>`;
+  $('card').innerHTML=`<h1>${SHOP[m]}倒閉了</h1><div class="why"><small>學校的餐廳也還沒開，延期原因${note()?'<br>（'+note()+'）':''}</small><b>${G.why[m]}</b></div><p>蓋店進度停在 ${Math.max(0,Math.round(G.got/G.goal*100))}%。${rec&&m?'\n新紀錄！':''}</p>${FACT}<button id="go">再開一次</button><button id="cp">複製結果</button>`;
   fails++;keep();if(fails>=3)gain('band');$('go').onclick=begin;copyBtn(text);showEnd(m?SHOP[m]:'樹洞');guard()}
 const showMute=()=>{const b=$('mute');b.setAttribute('aria-pressed',mute);b.setAttribute('aria-label',mute?'開啟聲音':'關閉聲音')};showMute();
 $('mute').addEventListener('pointerdown',e=>e.stopPropagation());
 $('mute').onclick=()=>{mute=!mute;if(mute)hush();else tone(700,.1);showMute();try{localStorage.setItem('squirrel-mute',mute?'1':'0')}catch{}};
+if(guest){const l=$('card').querySelector('.lead');l.textContent='你朋友說，他知道中央的學餐為什麼還沒開。';l.nextElementSibling.textContent='進去等學校公告。你是松鼠，先偷點晚餐。';$('go').textContent='進去聽公告'}
 $('go').onclick=begin;if(own.length)$('card').querySelector('ul').replaceWith(closet());
 const pos=e=>{const r=cv.getBoundingClientRect(),k=Math.min(r.width/W,r.height/H);return[(e.clientX-r.left-(r.width-W*k)/2)/k,(e.clientY-r.top-(r.height-H*k)/2)/k]};
 const st=$('stage');
@@ -323,7 +343,7 @@ for(const n of['pointerup','pointercancel'])st.addEventListener(n,e=>{if(joy?.id
 const K={arrowleft:'l',a:'l',arrowright:'r',d:'r',arrowup:'u',w:'u',arrowdown:'d',s:'d'};
 addEventListener('keydown',e=>{const k=K[e.key.toLowerCase()];if(k&&G.on){key[k]=1;e.preventDefault()}});addEventListener('keyup',e=>{const k=K[e.key.toLowerCase()];if(k)key[k]=0});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hush();last=0;joy=null;key={}});
-globalThis.squirrelTest={get known(){return known},set own(v){own=v},set wear(v){wear=v},poster,get G(){return G},watch,begin,step,win,taken,clear,finish,TREE};
+globalThis.squirrelTest={clean,pack,unpack,get known(){return known},set own(v){own=v},set wear(v){wear=v},poster,get G(){return G},watch,begin,step,win,taken,clear,finish,TREE};
 requestAnimationFrame(frame);
 }
 </script>
